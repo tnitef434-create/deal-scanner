@@ -56,7 +56,7 @@ function dispatcherFor(country?: string): Dispatcher {
 // ---- one queue per site -------------------------------------------------
 
 const PACE: Record<string, { gap: number; parallel: number }> = {
-  'apps.apple.com': { gap: 330, parallel: 5 },
+  'apps.apple.com': { gap: config.applePace, parallel: 5 },
   'store.steampowered.com': { gap: 350, parallel: 3 },
   'html.duckduckgo.com': { gap: 2500, parallel: 1 },
   'itunes.apple.com': { gap: 400, parallel: 2 },

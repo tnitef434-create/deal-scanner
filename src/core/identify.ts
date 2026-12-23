@@ -13,6 +13,9 @@ export function siteOf(host: string): string {
 const MARKET = /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|steampowered\.com|gog\.com|playstation\.com|xbox\.com|apps\.apple\.com|play\.google\.com|aliexpress\.com|etsy\.com)$/;
 export const isMarketplace = (host: string) => MARKET.test(host);
 
+/** Steam hides some games behind an age question, but the address still has the name: /app/1245620/ELDEN_RING/ */
+export const steamName = (url: string) => decodeURIComponent(/steampowered\.com\/app\/\d+\/([^/?#]+)/.exec(url)?.[1] ?? '').replace(/_+/g, ' ').trim();
+
 interface AppHit { trackName: string; trackId: number; sellerUrl?: string; bundleId: string; artistName: string }
 
 /** Finds the App Store app that belongs to a site, and refuses lookalikes. */
@@ -76,7 +79,7 @@ export async function identify(input: string, home: string, signal: AbortSignal)
 
   const siteName = meta('og:site_name');
   let brand = siteName && siteName.length < 30 && (plain(siteName).includes(plain(label)) || plain(label).includes(plain(siteName))) ? siteName : label[0].toUpperCase() + label.slice(1);
-  let title: string = product?.name || $('#productTitle').text().trim() || (isMarketplace(host) ? meta('og:title') : '') || brand;
+  let title: string = product?.name || $('#productTitle').text().trim() || (isMarketplace(host) ? meta('og:title') : '') || steamName(url) || brand;
   title = title.replace(/^Save \d+% on /, '').replace(/ (on Steam|on the App Store|- Apps on Google Play)$/i, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
   let appStoreId = /apps\.apple\.com\/.*?\/id(\d+)/.exec(url)?.[1] ?? /apps\.apple\.com\/.*?\/id(\d+)/.exec(finalUrl)?.[1];

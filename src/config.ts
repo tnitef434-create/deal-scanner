@@ -10,6 +10,8 @@ export const config = {
   isPublic: process.env.PUBLIC === '1',
   /** The site builder turns web search off, so it does not flood the free search engine. */
   search: process.env.SEARCH !== 'off',
+  /** Milliseconds between two App Store pages. */
+  applePace: Number(process.env.APPLE_PACE || 330),
   home: (process.env.HOME_COUNTRY || 'NL').toUpperCase(),
   braveKey: process.env.BRAVE_API_KEY || '',
   proxyTemplate: process.env.PROXY_TEMPLATE || '',

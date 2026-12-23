@@ -50,7 +50,8 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     let saved = await scanOne(entry).catch((err) => { console.error(entry.id, String(err)); return null; });
     const old = await previous(entry.id);
     // A store that refuses us today should not wipe out yesterday's prices.
-    const kept = old !== null && countriesIn(saved) < countriesIn(old) / 2;
+    const hasHome = (s: Saved | null) => Boolean(s?.prices.some((p) => p.country === config.home));
+    const kept = old !== null && (countriesIn(saved) < countriesIn(old) / 2 || (hasHome(old) && !hasHome(saved)));
     if (kept) saved = old;
     if (!saved?.target || countriesIn(saved) < 2) { console.log(`${entry.id}: left out, ${countriesIn(saved)} countries`); continue; }
     await writeFile(`${OUT}data/${entry.id}.json`, JSON.stringify(saved));

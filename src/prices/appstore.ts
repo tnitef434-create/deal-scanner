@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as cheerio from 'cheerio';
 import { currencyOf } from '../core/countries.ts';
 import { memo } from '../core/db.ts';
@@ -53,10 +54,18 @@ export const appStore: PriceSource = {
     };
     // Home and the US go first because they decide what the plans are.
     const anchors = [...new Set([home, 'US'])].filter((c) => countries.includes(c));
-    const first = await Promise.all(anchors.map((c) => storePage(id, c, signal).catch(() => ({ found: false, listings: [] }))));
+    let refused = 0;
+    const insist = async (country: string): Promise<StorePage> => {
+      for (let attempt = 0; attempt < 3 && !signal.aborted; attempt++) {
+        try { return await storePage(id, country, signal); } catch { await sleep(attempt * 5000 + 1000); }
+      }
+      refused++;
+      return { found: false, listings: [] };
+    };
+    const first = await Promise.all(anchors.map(insist));
     first.forEach((page) => book.learn(page.listings));
     anchors.forEach((c, i) => show(c, first[i]));
-    if (first.every((p) => !p.listings.length)) return progress({ message: 'The app sells nothing inside the App Store.' });
+    if (first.every((p) => !p.listings.length)) return progress(refused ? { blocked: refused, message: 'The App Store is refusing us for now. Scan again later.' } : { message: 'The app sells nothing inside the App Store.' });
     await pool(countries.filter((c) => !anchors.includes(c)), 5, signal, async (country) => {
       try { show(country, await storePage(id, country, signal)); }
       catch { if (!signal.aborted) progress({ checked: ++checked, blocked: ++blocked }); }

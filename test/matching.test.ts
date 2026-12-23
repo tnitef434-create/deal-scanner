@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as cheerio from 'cheerio';
 import { announcedVariants, domainVariants, localePattern } from '../src/core/locales.ts';
-import { pickApp, siteOf } from '../src/core/identify.ts';
+import { pickApp, siteOf, steamName } from '../src/core/identify.ts';
 import { VariantBook } from '../src/core/variants.ts';
 import { pagePrice, structuredPrice, visiblePrice } from '../src/prices/extract.ts';
 import { productToken, similarNames } from '../src/prices/website.ts';
@@ -76,4 +76,8 @@ test('links a site to its own app and refuses lookalikes', () => {
   assert.equal(pickApp([app('ChatGPT', 'com.openai.chat', 'https://openai.com')], 'Chatgpt', 'chatgpt.com')?.trackName, 'ChatGPT');
   assert.equal(pickApp([app('Tips for Bolshop', 'com.fake.tips', 'https://fake.io')], 'Bolshop', 'bolshop.nl'), undefined);
   assert.equal(siteOf('www.shop.co.uk'), 'shop.co.uk');
+});
+test('reads a game name from a Steam address', () => {
+  assert.equal(steamName('https://store.steampowered.com/app/1086940/Baldurs_Gate_3/'), 'Baldurs Gate 3');
+  assert.equal(steamName('https://store.steampowered.com/app/1086940'), '');
 });
