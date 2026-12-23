@@ -21,7 +21,7 @@ const catalog = (JSON.parse(await readFile(ROOT + 'catalog.json', 'utf8')) as En
 await cp(ROOT + 'public', OUT, { recursive: true });
 await mkdir(OUT + 'data', { recursive: true });
 
-async function scanOne(entry: Entry): Promise<Saved | null> {
+async function scanOne(entry: Entry, search: boolean): Promise<Saved | null> {
   const result: Saved = { target: null, prices: [], sources: [], vouchers: [], offers: [], leads: [], at: Date.now() };
   const prices = new Map<string, PriceRow>(), sources = new Map<string, SourceStatus>();
   const emit: Emit = (event, data: any) => {
@@ -30,10 +30,29 @@ async function scanOne(entry: Entry): Promise<Saved | null> {
     else if (event === 'source') sources.set(data.id, { ...data });
     else if (event === 'vouchers' || event === 'offers' || event === 'leads') (result as any)[event] = data;
   };
-  await scan({ input: entry.url, home: config.home, scope: 'main', signal: AbortSignal.timeout(6 * 60_000), emit });
+  await scan({ input: entry.url, home: config.home, scope: 'main', signal: AbortSignal.timeout(6 * 60_000), emit, search });
   if (result.target && entry.title) result.target.title = entry.title;
-  // Codes from a single unknown coupon site are mostly made up, so a public page leaves them out.
-  return { ...result, prices: [...prices.values()], sources: [...sources.values()], vouchers: result.vouchers.filter((v) => v.label !== 'Long shot') };
+  for (const list of [result.vouchers, result.offers, result.leads]) for (const x of list) x.seen = result.at;
+  return { ...result, prices: [...prices.values()], sources: [...sources.values()] };
+}
+
+/** Web search takes turns, a few products per run, so the free search engine is not flooded. */
+const TURNS = config.braveKey ? 1 : 4;
+const turn = Math.floor(Date.now() / (12 * 3_600_000)) % TURNS;
+const KEEP = 14 * 86_400_000;
+
+/** What an earlier search found stays for two weeks, unless this run searched the web and no longer finds it. */
+function keepFinds(fresh: Saved, old: Saved | null) {
+  const paused = (id: string) => Boolean(fresh.sources.find((s) => s.id === id)?.message);
+  const merge = <T extends { seen?: number }>(now: T[], before: T[] = [], id: string, key: (x: T) => string) => {
+    if (!paused(id)) return now;
+    const have = new Set(now.map(key));
+    return [...now, ...before.filter((x) => x.seen && x.seen > Date.now() - KEEP && !have.has(key(x)))];
+  };
+  fresh.vouchers = merge(fresh.vouchers, old?.vouchers, 'vouchers', (v) => v.code.toUpperCase()).sort((a, b) => b.score - a.score).slice(0, 40);
+  // Reports are read again every time, so one that was taken back disappears at once.
+  fresh.offers = merge(fresh.offers, old?.offers.filter((o) => !o.reported), 'trials', (o) => [o.kind, o.title, o.who].join('|')).slice(0, 30);
+  fresh.leads = merge(fresh.leads, old?.leads, 'vouchers', (l) => l.url + l.title).slice(0, 40);
 }
 
 const countriesIn = (s: Saved | null) => new Set(s?.prices.map((p) => p.country)).size;
@@ -47,18 +66,20 @@ const products: object[] = [];
 const queue = catalog.entries();
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (const [index, entry] of queue) {
-    let saved = await scanOne(entry).catch((err) => { console.error(entry.id, String(err)); return null; });
+    let saved = await scanOne(entry, index % TURNS === turn || only.length > 0).catch((err) => { console.error(entry.id, String(err)); return null; });
     const old = await previous(entry.id);
     // A store that refuses us today should not wipe out yesterday's prices.
     const hasHome = (s: Saved | null) => Boolean(s?.prices.some((p) => p.country === config.home));
     const kept = old !== null && (countriesIn(saved) < countriesIn(old) / 2 || (hasHome(old) && !hasHome(saved)));
-    if (kept) saved = old;
+    if (saved?.target) keepFinds(saved, old);
+    // Old prices, but today's codes and offers.
+    if (kept) saved = { ...old, vouchers: saved?.vouchers ?? old.vouchers, offers: saved?.offers ?? old.offers, leads: saved?.leads ?? old.leads };
     if (!saved?.target || countriesIn(saved) < 2) { console.log(`${entry.id}: left out, ${countriesIn(saved)} countries`); continue; }
     await writeFile(`${OUT}data/${entry.id}.json`, JSON.stringify(saved));
     const sources = new Set(saved.prices.map((p) => p.source));
     products[index] = { id: entry.id, title: saved.target.title, brand: saved.target.brand, domain: saved.target.domain, url: entry.url, isApp: entry.service ?? sources.has('appstore') };
     const first = saved.prices[0].itemKey, rows = saved.prices.filter((p) => p.itemKey === first).sort((a, b) => a.converted! - b.converted!);
-    console.log(`${entry.id}: ${countriesIn(saved)} countries${kept ? ' (kept from last time)' : ''}, ${saved.target.title}, ${rows[0].item}: ${rows[0].country} ${rows[0].converted!.toFixed(2)}, home ${rows.find((r) => r.country === config.home)?.converted?.toFixed(2)}`);
+    console.log(`${entry.id}: ${countriesIn(saved)} countries${kept ? ' (kept from last time)' : ''}, ${saved.target.title}, ${rows[0].item}: ${rows[0].country} ${rows[0].converted!.toFixed(2)}, home ${rows.find((r) => r.country === config.home)?.converted?.toFixed(2)}; ${saved.vouchers.length} codes, ${saved.leads.filter((l) => l.code).length} to open, ${saved.offers.length} offers${index % TURNS === turn ? ', searched' : ''}`);
   }
 }));
 

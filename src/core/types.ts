@@ -25,6 +25,7 @@ export interface Voucher {
   official: boolean;
   sources: { url: string; site: string }[];
   votes: { up: number; down: number };
+  seen?: number;
 }
 
 export interface Offer {
@@ -33,9 +34,20 @@ export interface Offer {
   text: string;
   url: string;
   official: boolean;
+  /** Who can get it, when it is not for everyone. */
+  who?: string;
+  /** The shop's own link that shows the offer to accounts that qualify. */
+  claim?: string;
+  /** Other sites that mention the same offer. */
+  sites?: string[];
+  /** Someone saw this in their own account. */
+  reported?: boolean;
+  /** The page says this one has ended. */
+  over?: boolean;
+  seen?: number;
 }
 
-export interface Lead { title: string; url: string; site: string; snippet: string }
+export interface Lead { title: string; url: string; site: string; snippet: string; /** The page has a code, shown after a click. */ code?: boolean; seen?: number }
 
 export interface Target {
   input: string;
@@ -48,6 +60,8 @@ export interface Target {
   blockReason?: string;
   appStoreId?: string;
   playId?: string;
+  /** False when web search should be left out for this scan. */
+  search?: boolean;
   html: string;
   finalUrl: string;
 }

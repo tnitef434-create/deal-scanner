@@ -28,7 +28,7 @@ const inText = (code) => (ARTICLE.has(code) ? 'the ' : '') + byCode.get(code).na
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
 
 let state, stream, painting = false;
-const blank = () => ({ target: null, prices: new Map(), sources: new Map(), vouchers: [], offers: [], leads: [], item: null, area: 'all', all: false, moreCodes: false, running: true, mine: null, voted: new Map() });
+const blank = () => ({ target: null, prices: new Map(), sources: new Map(), vouchers: [], offers: [], leads: [], item: null, area: 'all', all: false, moreCodes: false, moreOffers: false, moreReveal: false, running: true, mine: null, voted: new Map() });
 
 for (const c of countries) $('home').append(el('option', { value: c.code }, c.name));
 $('home').value = store.get('home') ?? countries.find((c) => c.home)?.code ?? 'NL';
@@ -184,7 +184,13 @@ function drawCodes() {
   for (const v of visible) out.push(codeEntry(v));
   const hidden = state.vouchers.length - visible.length;
   if (hidden > 0) out.push(el('button', { type: 'button', class: 'more', onclick: () => { state.moreCodes = true; draw(); } }, `Show ${hidden} long ${hidden === 1 ? 'shot' : 'shots'}`));
-  if (!busy && state.leads.length) out.push(el('details', {}, el('summary', {}, 'Pages that say they have a deal'), ...state.leads.map((l) => el('div', { class: 'entry' }, link(l.url, l.title), el('p', {}, l.site)))));
+  const reveal = state.leads.filter((l) => l.code), pages = state.leads.filter((l) => !l.code);
+  if (!busy && reveal.length) {
+    out.push(el('h4', {}, 'Codes you can open on coupon sites'), el('p', { class: 'quiet' }, 'These sites show the code after a click.'),
+      ...reveal.slice(0, state.moreReveal ? 24 : 6).map((l) => el('div', { class: 'entry' }, link(l.url, l.title), el('p', {}, l.site))));
+    if (reveal.length > 6 && !state.moreReveal) out.push(el('button', { type: 'button', class: 'more', onclick: () => { state.moreReveal = true; draw(); } }, `Show ${reveal.length - 6} more`));
+  }
+  if (!busy && pages.length) out.push(el('details', {}, el('summary', {}, 'Pages that say they have a deal'), ...pages.map((l) => el('div', { class: 'entry' }, link(l.url, l.title), el('p', {}, l.site)))));
   if (out.length) keepOpen(box, out);
 }
 /** Redraws a list without closing a section somebody just opened. */
@@ -226,9 +232,19 @@ function yearlyDeals() {
 function drawOffers() {
   const busy = state.running && state.sources.get('trials')?.state !== 'done';
   const list = [...yearlyDeals(), ...state.offers].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.official - a.official);
-  $('offers').replaceChildren(...(list.length ? list.slice(0, 12).map((o) => el('div', { class: 'entry' },
-    el('div', { class: 'line' }, link(o.url, o.title), el('span', { class: 'trust' + (o.official ? ' likely' : '') }, o.official ? 'From the shop itself' : 'Another site says so')), el('p', {}, o.text)))
-    : [el('p', { class: 'quiet' }, busy ? 'Looking for trials…' : 'No free trial or special offer found.')]));
+  const trust = (o) => o.official ? 'From the shop itself' : o.reported ? (/\/issues\/\d+$/.test(o.url) ? 'Someone got this' : 'Source checked') : o.sites?.length > 1 ? `${o.sites.length} sites say so` : 'One site says so';
+  const shown = state.moreOffers ? list : list.slice(0, 8);
+  const out = shown.map((o) => el('div', { class: 'entry' },
+    el('div', { class: 'line' }, link(o.url, o.title), el('span', { class: 'trust' + (o.official || o.reported ? ' likely' : '') }, trust(o))),
+    o.who && el('p', { class: 'who' }, o.who), el('p', {}, o.text),
+    o.claim && el('p', {}, link(o.claim, 'Check if your account gets it'))));
+  if (!list.length) out.push(el('p', { class: 'quiet' }, busy ? 'Looking for trials…' : 'No free trial or special offer found.'));
+  if (list.length > shown.length) out.push(el('button', { type: 'button', class: 'more', onclick: () => { state.moreOffers = true; draw(); } }, `Show ${list.length - shown.length} more`));
+  if (site?.repo && state.target) {
+    const form = `${site.repo}/issues/new?${new URLSearchParams({ template: 'offer.yml', title: 'Offer: ' + state.target.title, website: 'https://' + state.target.domain })}`;
+    out.push(el('p', { class: 'report' }, 'Did your account get something else? ', link(form, 'Report it'), ' so others can check theirs.'));
+  }
+  $('offers').replaceChildren(...out);
 }
 
 function drawSources(sources) {

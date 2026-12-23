@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
   pages: write
   id-token: write
 
@@ -35,10 +36,10 @@ jobs:
       - name: Scan the products in catalog.json
         run: npm run build
         env:
-          SEARCH: ${{ secrets.BRAVE_API_KEY != '' && 'on' || 'off' }}
           BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
           APPLE_PACE: 550
           SITE_URL: ${{ steps.pages.outputs.base_url }}/
+          GITHUB_TOKEN: ${{ github.token }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           LIVE_URL: ${{ vars.LIVE_URL }}
       - uses: actions/upload-pages-artifact@v3

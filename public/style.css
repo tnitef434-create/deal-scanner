@@ -138,3 +138,7 @@ footer { padding: 32px 0 40px; color: var(--soft); font-size: .875rem; }
 .missing { margin-top: 20px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .missing p { margin: 0 0 8px; max-width: 68ch; }
 .missing p:last-child { margin: 0; }
+
+.side h4 { margin: 18px 0 2px; font-size: .95rem; }
+.entry .who { color: var(--ink); font-weight: 600; }
+.report { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; color: var(--soft); font-size: .9rem; }

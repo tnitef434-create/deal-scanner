@@ -11,11 +11,12 @@ import { findVouchers } from './offers/vouchers.ts';
 
 const PRICE_SOURCES = [appStore, steam, gog, playstation, microsoft, googlePlay, website];
 
-export interface ScanOptions { input: string; home: string; scope: 'main' | 'all'; signal: AbortSignal; emit: Emit }
+export interface ScanOptions { input: string; home: string; scope: 'main' | 'all'; signal: AbortSignal; emit: Emit; search?: boolean }
 
-export async function scan({ input, home, scope, signal, emit }: ScanOptions) {
+export async function scan({ input, home, scope, signal, emit, search }: ScanOptions) {
   const currency = currencyOf(home);
   const [rates, target] = await Promise.all([loadRates(), identify(input, home, signal)]);
+  target.search = search ?? true;
   const info = { input, url: target.finalUrl, host: target.host, domain: target.domain, brand: target.brand, title: target.title, blocked: target.blocked, home, currency, scope };
   emit('target', info);
 

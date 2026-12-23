@@ -58,7 +58,7 @@ function dispatcherFor(country?: string): Dispatcher {
 const PACE: Record<string, { gap: number; parallel: number }> = {
   'apps.apple.com': { gap: config.applePace, parallel: 5 },
   'store.steampowered.com': { gap: 350, parallel: 3 },
-  'html.duckduckgo.com': { gap: 2500, parallel: 1 },
+  'html.duckduckgo.com': { gap: 4000, parallel: 1 },
   'itunes.apple.com': { gap: 400, parallel: 2 },
 };
 const DEFAULT_PACE = { gap: 250, parallel: 3 };

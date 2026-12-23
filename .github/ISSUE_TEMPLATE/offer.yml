@@ -1,0 +1,28 @@
+name: Report an offer
+description: You got a free trial or discount that Deal Scanner doesn't show
+title: 'Offer: '
+labels: [offer]
+body:
+  - type: markdown
+    attributes:
+      value: Reports are public. Don't include your email address, account name or a personal code.
+  - type: input
+    id: website
+    attributes: { label: Website, placeholder: 'https://chatgpt.com' }
+    validations: { required: true }
+  - type: input
+    id: got
+    attributes: { label: What did you get?, placeholder: 1 month of Plus free }
+    validations: { required: true }
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who got it?
+      options: [Only some accounts, New customers, Past customers, Students, Customers of a partner]
+    validations: { required: true }
+  - type: input
+    id: country
+    attributes: { label: Country, placeholder: Netherlands }
+  - type: input
+    id: link
+    attributes: { label: Link to the offer, description: 'Only a link on the shop''s own website is shown.' }

@@ -5,19 +5,14 @@ import { memo, votesFor } from '../core/db.ts';
 import { get, pool } from '../core/http.ts';
 import type { Lead, SourceStatus, Target, Voucher } from '../core/types.ts';
 import { textOf, visibleText } from '../prices/extract.ts';
+import { namesOtherShop } from './names.ts';
+import { couponPages, hiddenCodes } from './coupons.ts';
 import { search, type Hit } from './search.ts';
 
 const LOCAL: Record<string, string> = {
   nl: 'kortingscode', de: 'gutscheincode', fr: 'code promo', es: 'código descuento', it: 'codice sconto', pl: 'kod rabatowy', pt: 'cupom desconto', tr: 'indirim kodu',
   sv: 'rabattkod', no: 'rabattkode', nb: 'rabattkode', da: 'rabatkode', fi: 'alennuskoodi', cs: 'slevový kód', hu: 'kuponkód', ro: 'cod reducere',
 };
-
-/** Coupon pages with a fixed address per shop. They work without any search engine. */
-function knownPages(domain: string, home: string): string[] {
-  const national: Record<string, string> = { NL: `https://nl.pepper.com/kortingscode/${domain}`, BE: `https://nl.pepper.com/kortingscode/${domain}`, DE: `https://www.mydealz.de/gutscheine/${domain}`,
-    AT: `https://www.mydealz.de/gutscheine/${domain}`, FR: `https://www.dealabs.com/codes-promo/${domain}` };
-  return [`https://couponfollow.com/site/${domain}`, `https://www.hotukdeals.com/vouchers/${domain}`, ...(national[home] ? [national[home]] : [])];
-}
 
 const WORD = String.raw`(?:(?:promo(?:tional)?|coupon|discount|voucher|referral|invite|checkout|student)[\s-]?codes?|codes?|kortingscode|actiecode|vouchercode|gutscheincode|rabattcode|gutschein|code promo|código(?: de)?(?: descuento)?|codice(?: sconto)?|kod(?: rabatowy)?|kupon kodu|rabattkod|rabattkode|rabatkode|cupom)`;
 const FILLER = String.raw`(?:\s*(?:is|are|:|=|–|-|“|”|"|'|‘|’|«|»|\(|„))*\s*`;
@@ -26,7 +21,7 @@ const BEFORE = new RegExp(String.raw`(?<![A-Za-z0-9_-])([A-Z0-9][A-Z0-9_-]{3,19}
 
 const NOT_CODES = new Set(('CODE CODES COUPON COUPONS PROMO DEAL DEALS DISCOUNT DISCOUNTS VOUCHER VOUCHERS FREE SALE SAVE HERE NONE NULL TRUE FALSE SHOW REVEAL COPY COPIED CLICK APPLY USED USE NEEDED REQUIRED ' +
   'BROWSE BLACK FRIDAY CYBER MONDAY DECEMBER NOVEMBER JANUARY VERIFIED EXPIRED EXCLUSIVE CHECKOUT TODAY ONLY SHOP STORE HTTP HTTPS HTML JSON UTF-8 SHIPPING OFFER OFFERS LIMITED ENDS EXTRA WITH YOUR FROM THIS THAT OTHER ' +
-  'ALLE CODE-ACTIVATED TERMS LOGIN SIGN NEWSLETTER BEST NEWS HTTPS COVID IOS ANDROID').split(' '));
+  'ALLE CODE-ACTIVATED TERMS LOGIN SIGN NEWSLETTER BEST NEWS HTTPS COVID IOS ANDROID ASAP ELKE EERST SIMPLYCODES GRABON GOODSHOP CASHBACK REFERRAL STUDENT STUDENTS GIFT GIFTCARD').split(' '));
 
 export function looksLikeCode(raw: string, brand: string): boolean {
   const hasUpper = /[A-Z]/.test(raw), hasLower = /[a-z]/.test(raw), hasDigit = /\d/.test(raw);
@@ -42,13 +37,6 @@ export function looksLikeCode(raw: string, brand: string): boolean {
 /** otherShop: the sentence is about a different brand ("25% off at Temu with code X"). */
 export interface Found { code: string; claim: string; nearBrand: boolean; discount: boolean; otherShop?: boolean }
 
-const GENERIC = new Set(('black cyber christmas new all any every select selected orders your the this our first checkout monthly yearly annual premium pro plus december november january monday friday ' +
-  'show get use code codes web ios android').split(' '));
-function namesOtherShop(around: string, brand: string): boolean {
-  const names = [...around.matchAll(/\b(?:on|at|from|with|to|bij|bei|chez)\s+([A-Z][A-Za-z0-9.&]{2,})/g)].map((m) => m[1]).filter((n) => !GENERIC.has(n.toLowerCase()) && n !== n.toUpperCase());
-  const wanted = plain(brand);
-  return names.length > 0 && !names.some((n) => plain(n).includes(wanted) || wanted.includes(plain(n)));
-}
 /** Coupon sites show only the end of a code behind a "Show code" button. Those endings are not codes. */
 const HIDDEN = /(?:show|get|reveal|view|see|copy|toon|pak|bekijk|zeige?n?|voir)\s+(?:the\s+|full\s+|deze\s+|de\s+)?(?:promo |coupon |discount )?code\s*$/i;
 
@@ -70,6 +58,8 @@ export function codesInText(text: string, brand: string): Found[] {
     if (start > 0) claim = claim.replace(/^.*?(?:[.!?|•]\s+|\s)/, '');
     claim = claim.replace(/\s\S*$/, '').trim();
     const found = { code, claim, nearBrand: plain(around).includes(wanted), discount: DISCOUNT.test(around), otherShop: namesOtherShop(text.slice(Math.max(0, at - 90), at + code.length + 60), brand) };
+    // A short plain word in capitals is usually another shop's name from a menu.
+    if (/^[A-Z]{4,6}$/.test(code) && !(found.nearBrand && found.discount)) continue;
     const old = out.get(code);
     if (!old || Number(found.nearBrand) + Number(found.discount) > Number(old.nearBrand) + Number(old.discount)) out.set(code, found);
   }
@@ -82,7 +72,7 @@ export function codesInPage(html: string, brand: string): Found[] {
   const add = (code: string | undefined, claim: string) => {
     code = code?.trim().replace(/[.,;:!]+$/, '');
     if (code && looksLikeCode(code, brand) && !found.some((f) => f.code === code)) {
-      found.push({ code, claim: claim.replace(/\s+/g, ' ').trim().slice(0, 180), nearBrand: plain(claim).includes(plain(brand)), discount: DISCOUNT.test(claim) });
+      found.push({ code, claim: claim.replace(/\s+/g, ' ').trim().slice(0, 180), nearBrand: plain(claim).includes(plain(brand)), discount: DISCOUNT.test(claim), otherShop: namesOtherShop(claim, brand) });
     }
   };
   $('[data-clipboard-text], [data-coupon-code], [data-coupon], [data-promo-code], [data-voucher-code]').each((_, el) => {
@@ -94,7 +84,9 @@ export function codesInPage(html: string, brand: string): Found[] {
     const title = /\\?"(?:title|name|headline|description)\\?"\s*:\s*\\?"([^"\\]{8,160})/.exec(near)?.[1] ?? '';
     add(m[1], title);
   }
-  return found;
+  // A long list also has codes of other shops. Keep the ones that name this brand.
+  const start = plain(brand).slice(0, 4);
+  return found.length > 6 ? found.filter((f) => f.nearBrand || plain(f.code).includes(start)) : found;
 }
 
 interface PageCodes { url: string; site: string; about: boolean; fresh: boolean; codes: Found[] }
@@ -128,7 +120,7 @@ export async function findVouchers(target: Target, home: string, signal: AbortSi
   const month = new Date().toLocaleString('en', { month: 'long', year: 'numeric' });
   const year = String(new Date().getFullYear());
   const local = LOCAL[languageOf(home)];
-  const queries = [`${store} promo code ${month}`, ...(local ? [`${store} ${local} ${year}`] : []), `"${store}" coupon code reddit ${year}`];
+  const queries = [`${store} promo code ${month}`, ...(local ? [`${store} ${local} ${year}`] : []), `${store} discount code that works ${month}`, `${store} referral OR creator code new customer ${year}`, `"${store}" coupon code reddit ${year}`];
 
   const pages: PageCodes[] = [];
   const votes = votesFor(target.domain);
@@ -140,7 +132,7 @@ export async function findVouchers(target: Target, home: string, signal: AbortSi
   let message: string | undefined;
   for (const q of queries) {
     try {
-      for (const h of await search(q, home, signal)) if (!hits.has(h.url)) hits.set(h.url, h);
+      for (const h of await search(q, home, signal, target.search)) if (!hits.has(h.url)) hits.set(h.url, h);
     } catch (err) {
       if (signal.aborted) return;
       message = (err as Error).message;
@@ -155,27 +147,30 @@ export async function findVouchers(target: Target, home: string, signal: AbortSi
   publish();
 
   const own = isMarketplace(target.host) ? [] : ['coupon', 'promo', 'deals'].map((p) => `https://${target.host}/${p}`);
-  const known = isMarketplace(target.host) ? [] : knownPages(target.domain, home);
-  const direct: Lead[] = [];
-  const urls = [...new Set([...known, ...(target.blocked ? [] : own), ...relevant.slice(0, 22).map((h) => h.url)])].filter((u) => !/youtube\.com|tiktok\.com|facebook\.com|instagram\.com/.test(u));
+  const known = isMarketplace(target.host) ? [] : couponPages(target.domain);
+  const reveal = new Map<string, Lead[]>();
+  const urls = [...new Set([...known, ...(target.blocked ? [] : own), ...relevant.slice(0, 40).map((h) => h.url)])].filter((u) => !/youtube\.com|tiktok\.com|facebook\.com|instagram\.com/.test(u));
   let checked = 0, blocked = 0;
   report.progress({ total: urls.length, message });
-  await pool(urls, 6, signal, async (url) => {
+  await pool(urls, 12, signal, async (url) => {
     try {
-      const result = await memo(`codes:${plain(store)}:${url}`, 12, async () => {
+      const result = await memo(`codes5:${plain(store)}:${url}`, 12, async () => {
         const page = await get(url, { signal });
         if (page.blocked) throw new Error('blocked');
-        if (page.status !== 200) return { title: '', codes: [] as Found[] };
-        return { title: cheerio.load(page.text)('title').first().text().replace(/\s+/g, ' ').trim(), codes: codesInPage(page.text, store) };
+        if (page.status !== 200) return { title: '', codes: [] as Found[], reveal: [] as Lead[] };
+        return { title: cheerio.load(page.text)('title').first().text().replace(/\s+/g, ' ').trim(), codes: codesInPage(page.text, store), reveal: hiddenCodes(page.text, page.url, siteOf(new URL(url).hostname), store, known.includes(url)) };
       });
       // A page listing dozens of "codes" is a catalogue of other shops, not a source.
       if (result.codes.length <= 40) pages.push({ url, site: siteOf(new URL(url).hostname), about: about(result.title + new URL(url).pathname), fresh: fresh(result.title), codes: result.codes });
-      if (known.includes(url) && !result.codes.length && about(result.title)) direct.push({ title: result.title, url, site: siteOf(new URL(url).hostname), snippet: '' });
+      if (about(result.title) && !/not found/i.test(result.title)) reveal.set(url, result.reveal);
       publish();
     } catch { if (!signal.aborted) blocked++; }
     report.progress({ checked: ++checked, blocked, found: rank(pages, target, votes).length });
   });
   const withCodes = new Set(pages.filter((p) => p.codes.length).map((p) => p.url));
-  report.leads([...direct, ...relevant.filter((h) => !withCodes.has(h.url) && !known.includes(h.url) && /coupon|promo|code|deal|discount|korting|voucher|gutschein|rabatt|sale|%/i.test(h.title + h.snippet))
+  // The best offer of every site first, then the second best.
+  const lists = [...reveal.values()];
+  const behindButton = [0, 1, 2].flatMap((i) => lists.flatMap((l) => l[i] ?? [])).slice(0, 24);
+  report.leads([...behindButton, ...relevant.filter((h) => !withCodes.has(h.url) && !known.includes(h.url) && /coupon|promo|code|deal|discount|korting|voucher|gutschein|rabatt|sale|%/i.test(h.title + h.snippet))
     .slice(0, 8).map((h) => ({ title: h.title, url: h.url, site: siteOf(new URL(h.url).hostname), snippet: h.snippet }))]);
 }

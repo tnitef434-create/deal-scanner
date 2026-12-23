@@ -43,7 +43,7 @@ async function duckDuckGo(query: string, country: string, signal?: AbortSignal):
   return hits;
 }
 
-export const search = async (query: string, country: string, signal?: AbortSignal): Promise<Hit[]> => {
-  if (!config.search) throw new SearchPaused('Only coupon pages with a fixed address were checked, not the whole web.');
+export const search = async (query: string, country: string, signal?: AbortSignal, allowed = true): Promise<Hit[]> => {
+  if (!config.search || !allowed) throw new SearchPaused('Only coupon pages with a fixed address were checked, not the whole web.');
   return memo(`search:${config.braveKey ? 'b' : 'd'}:${country}:${query}`, 12, () => (config.braveKey ? brave : duckDuckGo)(query, country, signal));
 };
