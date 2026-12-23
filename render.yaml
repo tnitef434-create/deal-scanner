@@ -1,0 +1,16 @@
+# Runs the full scanner, for any link, on render.com.
+services:
+  - type: web
+    name: deal-scanner
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: PUBLIC
+        value: "1"
+      - key: BRAVE_API_KEY
+        sync: false

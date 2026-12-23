@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Scanner</title>
+<meta name="description" content="Compare what apps, subscriptions and games cost in other countries, and find voucher codes and free trials.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="./"><img src="icon.svg" alt="" width="28" height="28">Deal Scanner</a>
+  <nav aria-label="Main">
+    <button type="button" data-view="scan" aria-current="page">Scan a link</button>
+    <button type="button" data-view="feed">New deals</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-scan">
+    <form id="form">
+      <h1>Paste a link, find the cheaper way to buy it</h1>
+      <div class="bar">
+        <label class="grow"><span>Link or name</span>
+          <input id="q" name="q" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://grok.com" required></label>
+        <label><span>You live in</span><select id="home" name="home"></select></label>
+        <label class="pay"><span>Your price now <i>(optional)</i></span>
+          <input id="mine" name="mine" type="text" inputmode="decimal" autocomplete="off" placeholder="22.99"></label>
+        <button class="go" type="submit">Scan</button>
+      </div>
+      <label class="check" id="quick-label"><input type="checkbox" id="quick"> Quick scan: 71 main countries instead of all 175</label>
+    </form>
+    <div id="recent" hidden></div>
+    <div id="missing" class="missing" role="status" hidden></div>
+    <section id="popular" aria-labelledby="h-popular" hidden><h2 id="h-popular">Popular products</h2><div id="products"></div></section>
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <div id="result" hidden>
+      <div class="subject">
+        <div><h2 id="title"></h2><a id="site" target="_blank" rel="noopener noreferrer"></a></div>
+        <div class="state"><span id="state" role="status"></span><button type="button" id="stop">Stop</button></div>
+      </div>
+      <progress id="bar" max="1" value="0" aria-label="Scan progress"></progress>
+
+      <div id="tag" class="tag" hidden></div>
+
+      <div class="cols">
+        <section aria-labelledby="h-prices" class="prices">
+          <div class="head"><h3 id="h-prices">Price per country</h3>
+            <div class="tools"><select id="item" aria-label="Plan or product" hidden></select>
+              <div class="seg" role="group" aria-label="Which countries"><button type="button" data-area="all" aria-pressed="true">All</button><button type="button" data-area="eu" aria-pressed="false">EU only</button></div></div></div>
+          <div id="rows"></div>
+          <button type="button" id="more" class="more" hidden></button>
+          <details id="how" hidden><summary>What you need to buy in another country</summary><div id="how-text"></div></details>
+        </section>
+        <div class="side">
+          <section aria-labelledby="h-codes"><h3 id="h-codes">Voucher codes</h3><div id="codes"></div></section>
+          <section aria-labelledby="h-offers"><h3 id="h-offers">Free trials and other offers</h3><div id="offers"></div></section>
+        </div>
+      </div>
+      <section aria-labelledby="h-checked"><h3 id="h-checked">What was checked</h3><div id="sources"></div></section>
+    </div>
+  </section>
+
+  <section id="view-feed" hidden>
+    <h1>New deals and freebies</h1>
+    <div class="bar feedbar">
+      <label class="grow"><span>Search these deals</span><input id="feed-q" type="search" autocomplete="off" placeholder="headphones"></label>
+      <label><span>Country</span><select id="feed-country"><option value="">All countries</option></select></label>
+      <label class="check"><input type="checkbox" id="feed-free"> Free only</label>
+    </div>
+    <p id="feed-note" class="quiet" role="status"></p>
+    <div id="feed"></div>
+  </section>
+</main>
+<footer>Exchange rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Exchange Rate API</a>. Prices leave out any foreign transaction fee from your bank.<span id="credits"></span></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
