@@ -49,6 +49,7 @@ test('says who an offer is for', () => {
   assert.deepEqual(who('Revolut customers get 6 months of ChatGPT Go free.'), [['6 months free', 'Revolut customers']]);
   assert.equal(audienceOf('Welcome back offer'), 'Past customers');
   assert.equal(audienceOf('Try it today'), undefined);
+  assert.equal(audienceOf('Each friend who buys it earns you three free months'), 'When you invite a friend');
 });
 test('leaves out trials of the site itself, old years and what does not exist', () => {
   const none = (t: string) => assert.deepEqual(offersInText(t, 'https://costgoat.com/a', false, 'ChatGPT'), [], t);
@@ -76,4 +77,10 @@ test('reads a report, but only links to the shop itself', () => {
   assert.equal(readReport(body('https://chatgpt.com/?promo=x'), 'u')?.claim, 'https://chatgpt.com/?promo=x');
   assert.equal(readReport(body('https://chatgpt.com.evil.com/'), 'u')?.claim, undefined);
   assert.equal(readReport('hello', 'u'), null);
+});
+test('a bonus with a plan or a refund period is not a free trial', () => {
+  const found = (t: string) => offersInText(t, 'https://a.com', true).filter((o) => o.kind !== 'refund').map((o) => `${o.kind}: ${o.title}`);
+  assert.deepEqual(found('Get the 2-year plan + 3 months free'), ['sale: 3 extra months when you buy a plan']);
+  assert.deepEqual(found('Try it free for 30 days with our money-back guarantee'), []);
+  assert.deepEqual(found('Get 3 months free'), ['trial: 3 months free']);
 });

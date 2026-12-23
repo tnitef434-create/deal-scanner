@@ -60,7 +60,17 @@ export function offersInText(text: string, url: string, official: boolean, brand
     // Who gets it is in the same sentence. Conditions can also be in the next one.
     const next = audienceOf(context);
     const who = audienceOf(sentence) ?? (next && /accounts|New|Past/.test(next) ? next : undefined);
-    const offer: Offer = { kind: rule.kind, title: rule.title(m), text: around.replace(/^\S*\s/, '').replace(/\s\S*$/, '').trim(), url, official, who: ['trial', 'sale'].includes(rule.kind) ? who : undefined, ...(isOver(context) ? { over: true } : {}) };
+    let { kind } = rule, title = rule.title(m);
+    if (kind === 'trial') {
+      if (/money[\s-]back|risk[\s-]free|refund|geld[\s-]terug/i.test(sentence)) continue;
+      // "70% off + 3 months free" is a bonus with a paid plan, not a trial.
+      if (/(?:\+|\bplus|\bextra|\bbonus|\band(?: get)?|% off[^.]{0,40})\s*(?:an? )?(?:extra |additional )?$/i.test(before) || /^[^.]{0,30}\bextra\b/i.test(m[0])) {
+        const length = /^(\d+) (\w+) free$/.exec(title);
+        if (!length) continue;
+        kind = 'sale'; title = `${length[1]} extra ${length[2]} when you buy a plan`;
+      }
+    }
+    const offer: Offer = { kind, title, text: around.replace(/^\S*\s/, '').replace(/\s\S*$/, '').trim(), url, official, who: ['trial', 'sale'].includes(rule.kind) ? who : undefined, ...(isOver(context) ? { over: true } : {}) };
     const old = out.get(keyOf(offer));
     if (!old || (offer.over && !old.over)) out.set(keyOf(offer), offer);
   }
@@ -129,9 +139,9 @@ export async function findTrials(target: Target, home: string, signal: AbortSign
     const sorted = [...all.values()].sort((a, b) => RANK[a.kind] - RANK[b.kind] || Number(b.official || Boolean(b.reported)) - Number(a.official || Boolean(a.reported)) || b.sites!.length - a.sites!.length);
     // One stray "up to 40% off" on an unknown site says nothing.
     const good = sorted.filter((o) => o.reported || (!o.over && (o.official || (o.ended! * 3 < o.sites!.length && (o.sites!.length > 1 || (o.kind === 'trial' && o.who) || o.kind === 'student')))));
-    const covered = (o: Offer) => !o.official && !o.reported && good.some((x) => x !== o && x.kind === o.kind && (
+    const covered = (o: Offer) => !o.reported && good.some((x) => x !== o && x.kind === o.kind && (!o.official || (x.official && !o.who && x.who)) && (
       // Said without conditions somewhere, but other pages know who it is for. Or a partner deal that is already listed in full.
-      (!o.who && x.who && lengthOf(x) === lengthOf(o)) || (x.reported && o.who?.endsWith(' customers') && x.who === o.who) || (o.title === 'Free trial') ||
+      (!o.who && x.who && lengthOf(o) && lengthOf(x) === lengthOf(o)) || (x.reported && o.who?.endsWith(' customers') && x.who === o.who) || (o.title === 'Free trial') ||
       // One page linking a well-known offer to a group nobody else mentions is a misreading.
       (o.sites!.length === 1 && /Students|Teachers|Veterans|Care/.test(o.who ?? '') && (x.reported || x.sites!.length > 2) && lengthOf(x) === lengthOf(o))));
     const shown = good.filter((o) => !covered(o)).slice(0, 24).map(({ ended, over, ...o }) => o);
@@ -158,7 +168,7 @@ export async function findTrials(target: Target, home: string, signal: AbortSign
     total += fresh.length; show();
     await pool(fresh, workers, signal, async (url) => {
       try {
-        const result = await memo(`trial5:${target.domain}:${url}`, 12, async () => {
+        const result = await memo(`trial6:${target.domain}:${url}`, 12, async () => {
           const page = await get(url, { signal });
           if (page.blocked) throw new Error('blocked');
           if (page.status !== 200) return [];

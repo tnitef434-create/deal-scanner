@@ -2,6 +2,7 @@
 const PARTNERS = /\b(Revolut|Nubank|N26|Klarna|PayPal|Vodafone|Telekom|T-Mobile|KPN|Ziggo|Odido|Verizon|AT&T|Comcast|Xfinity|O2|EE|Orange|Telkomsel|Airtel|Jio|Microsoft Rewards|Game Pass|Amazon Prime|Walmart\+|Instacart|Samsung|Google One|PlayStation Plus|Mastercard|Visa|American Express|Amex|Chase|Starbucks|Shopee\w*|PhonePe|Paytm)\b/i;
 
 const RULES: [RegExp, string][] = [
+  [/\b(?:refer(?:ral|red|ring)?(?: a)? friends?|each friend|friends? who|invite (?:a friend|friends|link))\b/i, 'When you invite a friend'],
   [/\b(?:veterans?|military|service ?members?|armed forces)\b/i, 'Veterans and military'],
   [/\b(?:teachers?|educators?|faculty|researchers?)\b/i, 'Teachers and researchers'],
   [/\b(?:nurses?|healthcare workers?|first responders?)\b/i, 'Care and emergency workers'],
